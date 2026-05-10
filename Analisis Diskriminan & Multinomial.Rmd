@@ -1,0 +1,328 @@
+---
+title: "Modul 4 Analisis Diskriminan dan Regresi Logistik Multinomial pada Dataset Balance Scale"
+author: "Ananta Putri Clara (24031554031), Ayu Anggraini (24031554054), Faizah Khasifa Salsabila (24031554056)"
+output: html_document
+---
+
+# LOAD DATA & PREPROCESSING
+
+```{r}
+df <- read.csv("balance-scale.data", header = FALSE)
+```
+
+Data dibaca dari file balance-scale.data menggunakan fungsi read.csv() tanpa header untuk digunakan dalam analisis selanjutnya.
+
+```{r}
+colnames(df) <- c("class", "left_weight", "left_distance", "right_weight", "right_distance")
+```
+
+Memberikan nama kolom pada dataset agar lebih mudah dipahami.
+
+```{r}
+df$class <- as.factor(df$class)
+```
+
+Mengubah variabel class menjadi tipe faktor untuk keperluan klasifikasi.
+
+```{r}
+str(df)
+```
+
+Menampilkan struktur data untuk melihat tipe dan isi setiap variabel.
+
+```{r}
+table(df$class)
+```
+
+Menampilkan jumlah data pada masing-masing kelas.
+
+```{r}
+summary(df)
+```
+
+Menampilkan ringkasan statistik deskriptif dari setiap variabel.
+
+# SPLIT DATA
+
+```{r}
+set.seed(123)
+index <- sample(1:nrow(df), 0.7 * nrow(df))
+```
+
+Membuat indeks acak untuk membagi data menjadi data latih (70%).
+
+```{r}
+train <- df[index, ]
+test  <- df[-index, ]
+```
+
+Membagi data menjadi data latih dan data uji.
+
+# UJI ASUMSI
+
+```{r}
+install.packages("MVN")
+```
+
+Menginstal package MVN untuk uji normalitas multivariat.
+
+```{r}
+library(MVN)
+```
+
+Memanggil package MVN.
+
+```{r}
+mvn_result <- MVN::mvn(
+  data = train[, -1],
+  mvn_test = "mardia"
+)
+```
+
+Melakukan uji normalitas multivariat menggunakan metode Mardia.
+
+```{r}
+mvn_result
+```
+
+Menampilkan hasil uji normalitas multivariat.
+
+```{r}
+install.packages("biotools")
+```
+
+Menginstal package biotools untuk uji homogenitas.
+
+```{r}
+library(biotools)
+```
+
+Memanggil package biotools.
+
+```{r}
+boxm_result <- boxM(train[, -1], train$class)
+```
+
+Melakukan uji homogenitas kovarians menggunakan Box’s M Test.
+
+```{r}
+boxm_result
+```
+
+Menampilkan hasil uji homogenitas kovarians.
+
+```{r}
+install.packages("corrplot")
+```
+
+Menginstal package corrplot untuk visualisasi korelasi.
+
+```{r}
+library(corrplot)
+```
+
+Memanggil package corrplot.
+
+```{r}
+cor_matrix <- cor(train[, -1])
+corrplot(cor_matrix, method = "number")
+```
+
+Menghitung dan menampilkan matriks korelasi antar variabel.
+
+```{r}
+install.packages("car")
+```
+
+Menginstal package car untuk uji multikolinearitas.
+
+```{r}
+library(car)
+```
+
+Memanggil package car.
+
+```{r}
+model_vif <- lm(left_weight ~ left_distance + right_weight + right_distance, data = train)
+vif(model_vif)
+```
+
+Menghitung nilai VIF untuk mendeteksi multikolinearitas.
+
+```{r}
+dev.off()
+par(mar = c(4,4,2,1))
+boxplot(train[, -1], main = "Boxplot Variabel")
+```
+
+Menampilkan boxplot untuk mendeteksi outlier pada data.
+
+# UJI INDEPENDENSI
+
+```{r}
+contingency_table <- table(train$class, train$left_weight)
+```
+
+Membuat tabel kontingensi antara variabel class dan left_weight.
+
+```{r}
+chi_sq_result <- chisq.test(contingency_table)
+```
+
+Melakukan uji Chi-Square untuk menguji independensi variabel.
+
+```{r}
+chi_sq_result
+```
+
+Menampilkan hasil uji independensi.
+
+# ANALISIS DISKRIMINAN (LDA)
+
+```{r}
+install.packages("MASS")
+```
+
+Menginstal package MASS untuk analisis diskriminan.
+
+```{r}
+library(MASS)
+```
+
+Memanggil package MASS.
+
+```{r}
+model_lda <- lda(class ~ ., data = train)
+```
+
+Membangun model Linear Discriminant Analysis (LDA).
+
+```{r}
+model_lda
+```
+
+```{r}
+model_lda$prior
+```
+
+```{r}
+model_lda$means
+```
+
+Menampilkan informasi model LDA, prior, dan rata-rata tiap kelas.
+
+```{r}
+pred_lda <- predict(model_lda, test)
+```
+
+Melakukan prediksi menggunakan model LDA.
+
+```{r}
+hasil_lda <- pred_lda$class
+```
+
+Mengambil hasil klasifikasi dari model LDA.
+
+```{r}
+cm_lda <- table(Prediksi = hasil_lda, Aktual = test$class)
+cm_lda
+```
+
+Membuat confusion matrix untuk evaluasi model LDA.
+
+```{r}
+acc_lda <- mean(hasil_lda == test$class)
+acc_lda
+```
+
+Menghitung akurasi model LDA.
+
+# REGRESI LOGISTIK MULTINOMIAL
+
+```{r}
+install.packages("nnet")
+```
+
+Menginstal package nnet untuk regresi logistik multinomial.
+
+```{r}
+library(nnet)
+```
+
+Memanggil package nnet.
+
+```{r}
+model_multi <- multinom(class ~ ., data = train)
+```
+
+Membangun model regresi logistik multinomial.
+
+```{r}
+summary(model_multi)
+```
+
+Menampilkan ringkasan hasil model regresi.
+
+```{r}
+z <- summary(model_multi)$coefficients / summary(model_multi)$standard.errors
+p_value <- (1 - pnorm(abs(z), 0, 1)) * 2
+p_value
+```
+
+Menghitung nilai p-value untuk menguji signifikansi variabel.
+
+```{r}
+pred_multi <- predict(model_multi, test)
+```
+
+Melakukan prediksi menggunakan model multinomial.
+
+```{r}
+cm_multi <- table(Prediksi = pred_multi, Aktual = test$class)
+cm_multi
+```
+
+Membuat confusion matrix untuk model multinomial.
+
+```{r}
+acc_multi <- mean(pred_multi == test$class)
+acc_multi
+```
+
+Menghitung akurasi model multinomial.
+
+# EVALUASI
+
+```{r}
+install.packages("caret")
+```
+
+Menginstal package caret untuk evaluasi model.
+
+```{r}
+library(caret)
+```
+
+Memanggil package caret.
+
+```{r}
+confusionMatrix(hasil_lda, test$class)
+```
+
+Menampilkan evaluasi lengkap model LDA.
+
+```{r}
+confusionMatrix(pred_multi, test$class)
+```
+
+Menampilkan evaluasi lengkap model multinomial.
+
+# PERBANDINGAN HASIL
+
+```{r}
+cat("Akurasi LDA:", acc_lda, "\n")
+cat("Akurasi Multinomial:", acc_multi, "\n")
+```
+
+Membandingkan akurasi kedua model.
+````
